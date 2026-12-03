@@ -60,6 +60,7 @@ public class SecurityConfig {
                 //     .hasAnyRole("ORGANIZADOR", "ADMINISTRADOR")
                 // .requestMatchers(HttpMethod.PUT, "/api/v1/clima/evento/*/umbrales")
                 //     .hasAnyRole("ORGANIZADOR", "ADMINISTRADOR")
+                // .requestMatchers(HttpMethod.GET, "/api/v1/clima/actual").authenticated()
                 // .requestMatchers(HttpMethod.GET, "/api/v1/clima/evento/**", "/api/v1/clima/evento/*/umbrales")
                 //     .authenticated()
 

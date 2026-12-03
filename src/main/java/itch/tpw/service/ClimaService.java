@@ -1,6 +1,7 @@
 package itch.tpw.service;
 
 import itch.tpw.client.EventoClient;
+import itch.tpw.dto.ClimaActualDTO;
 import itch.tpw.dto.UmbralClimaDTO;
 import itch.tpw.entity.Clima;
 import itch.tpw.entity.UmbralClima;
@@ -20,6 +21,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class ClimaService {
@@ -31,6 +33,10 @@ public class ClimaService {
 
     /** Hora que se usa si el evento tiene fecha pero no hora de inicio. */
     private static final LocalTime HORA_POR_DEFECTO = LocalTime.NOON;
+
+    /** El clima actual se guarda en memoria unos minutos para no gastar llamadas a OpenWeather en cada visita al panel. */
+    private static final Duration VIGENCIA_CLIMA_ACTUAL = Duration.ofMinutes(10);
+    private final Map<String, ClimaActualDTO> climaActualCache = new ConcurrentHashMap<>();
 
     private final ClimaRepository climaRepository;
     private final UmbralClimaRepository umbralClimaRepository;
@@ -234,6 +240,85 @@ public class ClimaService {
                 .orElseThrow(() -> new IllegalArgumentException("No hay registros de clima para el evento ID: " + eventoId));
     }
 
+    /** Clima de este momento en la ciudad (OpenWeather /weather). Se reutiliza por 10 minutos. */
+    @SuppressWarnings("unchecked")
+    public ClimaActualDTO obtenerClimaActual(String ciudad) {
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalStateException("Falta configurar weather.api.key (variable WEATHER_API_KEY).");
+        }
+        String clave = ciudad.trim().toLowerCase();
+        ClimaActualDTO guardado = climaActualCache.get(clave);
+        if (guardado != null && guardado.getFechaMedicion() != null
+                && guardado.getFechaMedicion().isAfter(LocalDateTime.now(ZONA_CDMX).minus(VIGENCIA_CLIMA_ACTUAL))) {
+            return guardado;
+        }
+
+        String url = UriComponentsBuilder
+                .fromUriString("https://api.openweathermap.org/data/2.5/weather")
+                .queryParam("q", ciudad.trim())
+                .queryParam("appid", apiKey)
+                .queryParam("units", "metric")
+                .queryParam("lang", "es")
+                .toUriString();
+
+        Map<String, Object> r;
+        try {
+            r = restTemplate.getForObject(url, Map.class);
+        } catch (org.springframework.web.client.HttpClientErrorException.NotFound e) {
+            throw new IllegalArgumentException("OpenWeather no encontró la ciudad: " + ciudad);
+        } catch (Exception e) {
+            throw new IllegalStateException("Error al consultar la API externa de clima: " + e.getMessage());
+        }
+        if (r == null) {
+            throw new IllegalStateException("La API externa de clima no devolvió datos.");
+        }
+
+        ClimaActualDTO.ClimaActualDTOBuilder dto = ClimaActualDTO.builder()
+                .ciudad(r.get("name") != null ? r.get("name").toString() : ciudad);
+
+        if (r.get("coord") instanceof Map<?, ?> coord) {
+            dto.latitud(aDouble(coord.get("lat"))).longitud(aDouble(coord.get("lon")));
+        }
+        Double temperatura = null;
+        Integer humedad = null;
+        if (r.get("main") instanceof Map<?, ?> main) {
+            temperatura = aDouble(main.get("temp"));
+            humedad = aEntero(main.get("humidity"));
+            dto.temperatura(temperatura)
+                    .sensacionTermica(aDouble(main.get("feels_like")))
+                    .temperaturaMin(aDouble(main.get("temp_min")))
+                    .temperaturaMax(aDouble(main.get("temp_max")))
+                    .humedad(humedad)
+                    .presion(aEntero(main.get("pressure")));
+        }
+        if (r.get("weather") instanceof List<?> lista && !lista.isEmpty() && lista.get(0) instanceof Map<?, ?> w) {
+            dto.condicion(w.get("description") != null ? w.get("description").toString() : null)
+                    .icono(w.get("icon") != null ? w.get("icon").toString() : null);
+        }
+        if (r.get("wind") instanceof Map<?, ?> wind) {
+            dto.velocidadViento(aDouble(wind.get("speed"))).direccionViento(aEntero(wind.get("deg")));
+        }
+        if (r.get("clouds") instanceof Map<?, ?> clouds) {
+            dto.nubosidad(aEntero(clouds.get("all")));
+        }
+        if (r.get("visibility") != null) {
+            dto.visibilidadKm(Math.round(aDouble(r.get("visibility")) / 100.0) / 10.0);
+        }
+        if (r.get("sys") instanceof Map<?, ?> sys) {
+            dto.amanecer(deEpoch(sys.get("sunrise"))).atardecer(deEpoch(sys.get("sunset")));
+        }
+        if (temperatura != null && humedad != null && humedad > 0) {
+            double gamma = Math.log(humedad / 100.0) + (17.62 * temperatura) / (243.12 + temperatura);
+            dto.puntoRocio(Math.round((243.12 * gamma) / (17.62 - gamma) * 10.0) / 10.0);
+        }
+        LocalDateTime medicion = deEpoch(r.get("dt"));
+        dto.fechaMedicion(medicion != null ? medicion : LocalDateTime.now(ZONA_CDMX));
+
+        ClimaActualDTO resultado = dto.build();
+        climaActualCache.put(clave, resultado);
+        return resultado;
+    }
+
     // ---------------------------------------------------------------- auxiliares
 
     private Clima guardarSinPronostico(Long eventoId, String ciudad, LocalDateTime fechaEvento, String motivo) {
@@ -269,6 +354,15 @@ public class ClimaService {
             }
         }
         return ZonedDateTime.of(dia, hora, ZONA_CDMX);
+    }
+
+    private static Integer aEntero(Object valor) {
+        return valor == null ? null : (int) Math.round(Double.parseDouble(valor.toString()));
+    }
+
+    private static LocalDateTime deEpoch(Object valor) {
+        return valor == null ? null
+                : LocalDateTime.ofInstant(Instant.ofEpochSecond(Long.parseLong(valor.toString())), ZONA_CDMX);
     }
 
     private static Double aDouble(Object valor) {

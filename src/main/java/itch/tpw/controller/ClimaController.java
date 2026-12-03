@@ -28,6 +28,18 @@ public class ClimaController {
         }
     }
 
+    /** Clima de este momento en la ciudad (por defecto, la del campus). Para la tarjeta del panel. */
+    @GetMapping("/actual")
+    public ResponseEntity<?> obtenerClimaActual(@RequestParam(defaultValue = "Chilpancingo,MX") String ciudad) {
+        try {
+            return ResponseEntity.ok(climaService.obtenerClimaActual(ciudad));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(e.getMessage());
+        }
+    }
+
     @GetMapping("/evento/{eventoId}")
     public ResponseEntity<?> obtenerClimaPorEvento(@PathVariable Long eventoId) {
         try {
@@ -52,4 +64,4 @@ public class ClimaController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
         }
     }
-}
+}
