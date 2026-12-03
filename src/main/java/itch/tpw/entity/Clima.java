@@ -53,6 +53,10 @@ public class Clima {
     @Column(name = "fecha_consulta", nullable = false)
     private LocalDateTime fechaConsulta;
 
+    /** Identifica la consulta: todos los dias pronosticados en el mismo clic comparten el lote. */
+    @Column(name = "lote", length = 36)
+    private String lote;
+
     @Column(name = "alerta_riesgo")
     private Boolean alertaRiesgo; 
-}
+}

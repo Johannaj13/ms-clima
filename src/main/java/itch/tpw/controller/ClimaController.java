@@ -28,11 +28,14 @@ public class ClimaController {
         }
     }
 
-    /** Clima de este momento en la ciudad (por defecto, la del campus). Para la tarjeta del panel. */
+    /** Clima de este momento: en el punto lat/lon (si se manda) o en la ciudad. Para la tarjeta del panel. */
     @GetMapping("/actual")
-    public ResponseEntity<?> obtenerClimaActual(@RequestParam(defaultValue = "Chilpancingo,MX") String ciudad) {
+    public ResponseEntity<?> obtenerClimaActual(
+            @RequestParam(defaultValue = "Chilpancingo,MX") String ciudad,
+            @RequestParam(required = false) Double lat,
+            @RequestParam(required = false) Double lon) {
         try {
-            return ResponseEntity.ok(climaService.obtenerClimaActual(ciudad));
+            return ResponseEntity.ok(climaService.obtenerClimaActual(ciudad, lat, lon));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
         } catch (RuntimeException e) {
@@ -44,6 +47,16 @@ public class ClimaController {
     public ResponseEntity<?> obtenerClimaPorEvento(@PathVariable Long eventoId) {
         try {
             return ResponseEntity.ok(climaService.obtenerUltimoClimaPorEvento(eventoId));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+        }
+    }
+
+    /** Todos los dias de la ultima consulta del evento (eventos de varios dias). */
+    @GetMapping("/evento/{eventoId}/dias")
+    public ResponseEntity<?> obtenerDiasPorEvento(@PathVariable Long eventoId) {
+        try {
+            return ResponseEntity.ok(climaService.obtenerDiasUltimaConsulta(eventoId));
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
         }

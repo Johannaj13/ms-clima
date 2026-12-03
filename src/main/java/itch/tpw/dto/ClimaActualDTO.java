@@ -35,6 +35,10 @@ public class ClimaActualDTO {
     private Double velocidadViento;
     /** Grados de donde viene el viento (0 = norte). */
     private Integer direccionViento;
+    /** Milimetros de lluvia en la ultima hora (0 si no llovio). */
+    private Double lluviaUltimaHora;
+    /** De donde salen los datos. */
+    private String fuente;
     /** Porcentaje de nubes 0-100. */
     private Integer nubosidad;
     /** Calculado con la formula de Magnus a partir de temperatura y humedad. */

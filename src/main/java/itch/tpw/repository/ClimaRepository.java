@@ -1,5 +1,6 @@
 package itch.tpw.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -9,5 +10,7 @@ import itch.tpw.entity.Clima;
 
 @Repository
 public interface ClimaRepository extends JpaRepository<Clima, Long> {
-    Optional<Clima> findTopByEventoIdOrderByFechaConsultaDesc(Long eventoId);
-}
+    Optional<Clima> findTopByEventoIdOrderByFechaConsultaDescIdDesc(Long eventoId);
+
+    List<Clima> findByEventoIdAndLoteOrderByFechaEventoAsc(Long eventoId, String lote);
+}

@@ -81,6 +81,9 @@ public class EventoClient {
         private Boolean esAlAireLibre;
         private String estado;
         private String fecha;
+        /** Ultimo dia del evento (null o igual a fecha si dura un solo dia). */
+        private String fechaFin;
         private String horaInicio;
+        private String horaFin;
     }
-}
+}
