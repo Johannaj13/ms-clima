@@ -55,17 +55,16 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
 
-                // TEMPORAL para pruebas locales sin token (descomentar reglas al volver a proteger):
-                // .requestMatchers(HttpMethod.POST, "/api/v1/clima/consultar")
-                //     .hasAnyRole("ORGANIZADOR", "ADMINISTRADOR")
-                // .requestMatchers(HttpMethod.PUT, "/api/v1/clima/evento/*/umbrales")
-                //     .hasAnyRole("ORGANIZADOR", "ADMINISTRADOR")
-                // .requestMatchers(HttpMethod.GET, "/api/v1/clima/actual").authenticated()
-                // .requestMatchers(HttpMethod.GET, "/api/v1/clima/evento/**", "/api/v1/clima/evento/*/umbrales")
-                //     .authenticated()
+                // Reglas por rol (seguridad activa)
+                .requestMatchers(HttpMethod.POST, "/api/v1/clima/consultar")
+                    .hasAnyRole("ORGANIZADOR", "ADMINISTRADOR")
+                .requestMatchers(HttpMethod.PUT, "/api/v1/clima/evento/*/umbrales")
+                    .hasAnyRole("ORGANIZADOR", "ADMINISTRADOR")
+                .requestMatchers(HttpMethod.GET, "/api/v1/clima/actual").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/v1/clima/evento/**", "/api/v1/clima/evento/*/umbrales")
+                    .authenticated()
 
-                .anyRequest().permitAll())
-                // .anyRequest().authenticated())
+                .anyRequest().authenticated())
             .addFilterBefore(new JwtAuthFilter(jwtService, validarSesion ? authClient : null),
                     UsernamePasswordAuthenticationFilter.class);
 

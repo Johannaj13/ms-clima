@@ -10,4 +10,5 @@ WORKDIR /app
 COPY --from=build /app/target/ms-clima-*.jar app.jar
 EXPOSE 9091
 ENV TZ=America/Mexico_City
+ENV JAVA_TOOL_OPTIONS="-XX:TieredStopAtLevel=1"
 ENTRYPOINT ["java", "-jar", "app.jar"]
